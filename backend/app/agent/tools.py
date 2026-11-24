@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import Any
 from uuid import UUID
 
@@ -28,6 +29,11 @@ from app.search import retrieve
 
 logger = logging.getLogger(__name__)
 REDACTED_RESUME = "[resume withheld]"
+RESUME_HEADING = re.compile(
+    r"\b(?:resume|résumé|curriculum vitae|skills|education|experience|graduation)\s*:",
+    re.IGNORECASE,
+)
+EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.IGNORECASE)
 
 
 def profile_from(receipts: list[ToolReceipt]) -> ResumeProfile | None:
@@ -78,8 +84,35 @@ class Dispatcher:
             else {}
         )
         if self.request.preference_patch:
-            patch.update(normal_patch(self.request.preference_patch))
+            requested = normal_patch(self.request.preference_patch)
+            texts = [
+                requested.get("resume_summary", ""),
+                *requested.get("skills", []),
+                *requested.get("target_roles", []),
+                *requested.get("preferred_locations", []),
+            ]
+            if not self.copies_resume(texts):
+                patch.update(requested)
         return patch
+
+    def copies_resume(self, values: list[str]) -> bool:
+        source = self.request.resume_text
+        if source is None and (
+            RESUME_HEADING.search(self.request.message)
+            or any(
+                receipt.name == "parse_resume_profile" for receipt in self.receipts()
+            )
+        ):
+            source = self.request.message
+        if source is None:
+            return False
+        document = " ".join(source.casefold().split())
+        private_strings = [document, *EMAIL.findall(document)]
+        return any(
+            part in " ".join(value.casefold().split())
+            for value in values
+            for part in private_strings
+        )
 
     def prepare(self, call: ResponseFunctionToolCall) -> ToolReceipt:
         contract = TOOL_CONTRACTS.get(call.name)
@@ -111,11 +144,15 @@ class Dispatcher:
             if " ".join(args.resume_text.split()) not in " ".join(source.split()):
                 return None
             return {"resume_text": REDACTED_RESUME}
-        if isinstance(args, SaveUserPreference) and (
-            args.user_id != self.user_id
-            or normal_patch(args.preference_patch) != self.authorized_patch()
-        ):
-            return None
+        if isinstance(args, SaveUserPreference):
+            patch = normal_patch(args.preference_patch)
+            if args.user_id != self.user_id or patch != self.authorized_patch():
+                return None
+            args = args.model_copy(
+                update={
+                    "preference_patch": args.preference_patch.model_copy(update=patch)
+                }
+            )
         if isinstance(args, RecordFeedback):
             action = self.request.feedback
             if (
@@ -126,11 +163,7 @@ class Dispatcher:
             ):
                 return None
         if isinstance(args, SearchInternships):
-            # Persist only normalized search arguments. Resume attachments are data for the parser.
-            if "\n" in args.query or "\r" in args.query:
-                return None
-            resume = self.request.resume_text
-            if resume and len(resume) > 32 and " ".join(resume.split()) in args.query:
+            if self.copies_resume([args.query, *args.locations, *args.skills]):
                 return None
             args = args.model_copy(
                 update={"locations": keys(args.locations), "skills": keys(args.skills)}

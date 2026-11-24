@@ -358,12 +358,19 @@ def chat(engine: sa.Engine, user_id: UUID, request: ChatRequest) -> ChatReply:
                 conn, conversation_id, user_id, create=request.conversation_id is None
             )
             entries = store.history(conn, conversation_id)
-            previous = [
-                ChatReply.model_validate_json(entry.content)
-                for entry in entries
-                if entry.role == "assistant"
+            start = next(
+                (
+                    index
+                    for index, entry in enumerate(entries)
+                    if entry.turn_id == request.turn_id
+                ),
+                len(entries),
+            )
+            prior = entries[:start]
+            current = [
+                entry for entry in entries[start:] if entry.turn_id == request.turn_id
             ]
-            if not any(entry.turn_id == request.turn_id for entry in entries):
+            if not current:
                 # The model sees the original request in memory. Durable replay uses structured receipts.
                 store.append_message(
                     conn,
@@ -373,16 +380,17 @@ def chat(engine: sa.Engine, user_id: UUID, request: ChatRequest) -> ChatReply:
                     "[user text withheld]",
                 )
 
-        existing = next(
-            (turn for turn in previous if turn.turn_id == request.turn_id), None
+        final_message = next(
+            (entry for entry in current if entry.role == "assistant"), None
         )
-        if existing is not None:
+        if final_message is not None:
+            existing = ChatReply.model_validate_json(final_message.content)
             try:
                 cards = verified_listings(
                     conn,
                     user_id,
                     existing.internship_ids,
-                    search_evidence(completed_receipts(entries)),
+                    search_evidence(completed_receipts([*prior, *current])),
                 )
                 return existing.model_copy(update={"listings": cards})
             except DraftUnavailable:
@@ -390,8 +398,13 @@ def chat(engine: sa.Engine, user_id: UUID, request: ChatRequest) -> ChatReply:
                     conversation_id, request.turn_id, "clarify_query", suggestion=RETRY
                 )
 
-        dispatcher = Dispatcher(conn, user_id, conversation_id, request, entries)
-        result = complete_turn(dispatcher, entries, previous)
+        previous = [
+            ChatReply.model_validate_json(entry.content)
+            for entry in prior
+            if entry.role == "assistant"
+        ]
+        dispatcher = Dispatcher(conn, user_id, conversation_id, request, current)
+        result = complete_turn(dispatcher, prior, previous)
         with conn.begin():
             store.append_message(
                 conn,

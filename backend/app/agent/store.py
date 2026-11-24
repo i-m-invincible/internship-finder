@@ -1,4 +1,3 @@
-import hashlib
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,6 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 
 from app.contracts import Contract, Event
 from app.db.models import Conversation, Message, User, UserInteraction, UserPreference
+from app.db.session import advisory_session
 
 FailureCode = Literal["invalid_arguments", "forbidden", "unavailable", "timeout"]
 ReceiptStatus = Literal["pending", "ok"] | FailureCode
@@ -45,26 +45,10 @@ class ConversationNotFound(Exception):
 def conversation_lock(
     engine: sa.Engine, conversation_id: UUID
 ) -> Iterator[sa.Connection]:
-    key = int.from_bytes(
-        hashlib.sha256(b"internship-chat:" + conversation_id.bytes).digest()[:8],
-        byteorder="big",
-        signed=True,
-    )
-    with engine.connect() as conn:
-        with conn.begin():
-            acquired = conn.scalar(sa.select(sa.func.pg_try_advisory_lock(key)))
-        if not acquired:
+    with advisory_session(engine, b"internship-chat:" + conversation_id.bytes) as conn:
+        if conn is None:
             raise ConversationBusy
-        try:
-            yield conn
-        finally:
-            # An invalidated connection has already lost its session and lock.
-            if not conn.invalidated:
-                try:
-                    with conn.begin():
-                        conn.scalar(sa.select(sa.func.pg_advisory_unlock(key)))
-                except sa.exc.SQLAlchemyError:
-                    conn.invalidate()
+        yield conn
 
 
 def user_for_subject(conn: sa.Connection, issuer: str, subject: str) -> UUID:

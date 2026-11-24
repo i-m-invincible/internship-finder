@@ -1,15 +1,41 @@
+import hashlib
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 
-from sqlalchemy import Engine, create_engine
+import sqlalchemy as sa
 
 
 @lru_cache
-def database() -> Engine:
-    return create_engine(
+def database() -> sa.Engine:
+    return sa.create_engine(
         os.environ["DATABASE_URL"],
         pool_pre_ping=True,
         pool_timeout=5,
         connect_args={"connect_timeout": 5},
         hide_parameters=True,
     )
+
+
+@contextmanager
+def advisory_session(engine: sa.Engine, scope: bytes) -> Iterator[sa.Connection | None]:
+    key = int.from_bytes(
+        hashlib.sha256(scope).digest()[:8], byteorder="big", signed=True
+    )
+    with engine.connect() as conn:
+        acquired = False
+        try:
+            with conn.begin():
+                acquired = bool(
+                    conn.scalar(sa.select(sa.func.pg_try_advisory_lock(key)))
+                )
+            yield conn if acquired else None
+        finally:
+            # An invalidated connection has already lost its session and lock.
+            if acquired and not conn.invalidated:
+                try:
+                    with conn.begin():
+                        conn.scalar(sa.select(sa.func.pg_advisory_unlock(key)))
+                except sa.exc.SQLAlchemyError:
+                    conn.invalidate()

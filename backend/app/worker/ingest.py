@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, HttpUrl, TypeAdapter
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.models import Internship as Job
-from app.db.session import database
+from app.db.session import advisory_session, database
 from app.embeddings import checked, embed
 from app.normalize import key, keys, stipend
 from app.worker.sources import (
@@ -27,6 +27,8 @@ from app.worker.sources import (
 
 BatchEmbed = Callable[[list[str]], list[list[float]]]
 SEED = Path(__file__).with_name("seed.json")
+TIMESTAMP = TypeAdapter(AwareDatetime)
+logger = logging.getLogger(__name__)
 
 
 def normalized(source: str, raw: dict) -> dict:
@@ -34,30 +36,26 @@ def normalized(source: str, raw: dict) -> dict:
     description = " ".join(raw["description"].split())
     location = (raw.get("location") or "").split(",")[0].strip()
     mode = key(raw.get("work_mode") or location)
-    low, high = stipend(raw.get("stipend", ""))
-    row = dict(
-        source=source,
-        external_id=raw["external_id"],
-        title=title,
-        company=raw["company"].strip(),
-        description=description,
-        location=key(location) or None,
-        work_mode=mode if mode in {"remote", "onsite", "hybrid"} else None,
-        skills_json=keys(
+    low, high = stipend(raw.get("stipend") or "")
+    row = {
+        "source": source,
+        "external_id": raw["external_id"],
+        "title": title,
+        "company": raw["company"].strip(),
+        "description": description,
+        "location": key(location) or None,
+        "work_mode": mode if mode in {"remote", "onsite", "hybrid"} else None,
+        "skills_json": keys(
             raw.get("skills", []) + extract_skills(title + " " + description)
         ),
-        stipend_min_inr=low,
-        stipend_max_inr=high,
-        apply_url=str(HttpUrl(raw["apply_url"])),
-        duration_months=raw.get("duration_months"),
-    )
+        "stipend_min_inr": low,
+        "stipend_max_inr": high,
+        "apply_url": str(HttpUrl(raw["apply_url"])),
+        "duration_months": raw.get("duration_months"),
+    }
     for field in ("posted_at", "expires_at"):
         value = raw.get(field)
-        row[field] = (
-            TypeAdapter(AwareDatetime).validate_python(value).astimezone(UTC)
-            if value
-            else None
-        )
+        row[field] = TIMESTAMP.validate_python(value).astimezone(UTC) if value else None
     canonical = json.dumps(
         row, sort_keys=True, separators=(",", ":"), default=str
     ).encode()
@@ -68,14 +66,27 @@ def normalized(source: str, raw: dict) -> dict:
 def refresh(
     engine: sa.Engine, source: str, records: Iterable[dict], encoder: BatchEmbed | None
 ) -> None:
-    rows = {
-        row["external_id"]: row
-        for raw in records
-        if technical_intern(raw["title"])
-        for row in [normalized(source, raw)]
-    }
+    # Scheduled jobs and manual refreshes share a snapshot lock for each source.
+    with advisory_session(engine, b"internship-ingest:" + source.encode()) as conn:
+        if conn is None:
+            logger.info("Source refresh is already running for %s", source)
+            return
+        _refresh_locked(conn, source, records, encoder)
+
+
+def _refresh_locked(
+    conn: sa.Connection,
+    source: str,
+    records: Iterable[dict],
+    encoder: BatchEmbed | None,
+) -> None:
+    rows = {}
+    for raw in records:
+        if technical_intern(raw["title"]):
+            row = normalized(source, raw)
+            rows[row["external_id"]] = row
     pending = []
-    with engine.begin() as conn:
+    with conn.begin():
         for row in rows.values():
             active = row["expires_at"] is None or row["expires_at"] > datetime.now(UTC)
             stmt = insert(Job).values(**row, is_active=active)
@@ -131,13 +142,14 @@ def refresh(
                     for r in batch
                 ]
             )
-            with engine.begin() as conn:
+            with conn.begin():
                 for record, vector in zip(batch, vectors, strict=True):
                     conn.execute(
                         sa.update(Job)
                         .where(
                             Job.id == record.id,
                             Job.content_hash == record.content_hash,
+                            Job.is_active,
                             Job.embedding.is_(None),
                         )
                         .values(embedding=checked(vector))
@@ -153,7 +165,7 @@ def run(offline: bool = False) -> None:
             .values(is_active=False, updated_at=sa.func.now())
         )
     if offline:
-        refresh(engine, "seed", json.loads(SEED.read_text()), None)
+        refresh(engine, "seed", json.loads(SEED.read_text(encoding="utf-8")), None)
         return
     failed = []
     with httpx.Client(timeout=20, transport=httpx.HTTPTransport(retries=1)) as http:
@@ -161,7 +173,7 @@ def run(offline: bool = False) -> None:
             try:
                 refresh(engine, source, fetch(source, http), embed)
             except Exception:
-                logging.exception("Source refresh failed for %s", source)
+                logger.exception("Source refresh failed for %s", source)
                 failed.append(source)
     if failed:
         raise RuntimeError(f"Refresh failed for {failed}")
