@@ -1,0 +1,28 @@
+[project]
+name = "internship-finder"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "alembic>=1.16,<2", "sqlalchemy>=2.0,<2.1", "psycopg[binary]>=3.2,<4",
+  "pgvector>=0.4,<1", "pydantic>=2.10,<3", "fastapi>=0.115,<1",
+  "uvicorn>=0.34,<1", "httpx>=0.28,<1", "apscheduler>=3.11,<4",
+  "openai>=2,<3", "pyjwt[crypto]>=2.10,<3",
+]
+
+[dependency-groups]
+dev = ["ruff", "mypy", "pytest", "embedded-postgres"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+filterwarnings = ["error"]
+
+[tool.mypy]
+check_untyped_defs = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pgvector.*", "apscheduler.*"]
+ignore_missing_imports = true

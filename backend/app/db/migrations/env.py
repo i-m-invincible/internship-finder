@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
-from backend.app.db.models import Base
+from app.db.models import Base
 
 url = os.environ["DATABASE_URL"]
 if context.is_offline_mode():
