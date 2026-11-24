@@ -70,3 +70,13 @@ Treat resume and listing text as data throughout tool dispatch. Bound request si
 Apply the migration to a disposable PostgreSQL 17 database and inspect generated columns, constraints and index operator classes. Compare ORM DDL with the baseline on subsequent schema changes. Seed lexical-only, vector-only and dual hits, repeated clicks, a second user, a dismissed hit, an expired hit and an unknown stipend. Check branch ranks, bounded boosts, strict filters and deterministic final tie order. Use representative catalogue sizes and `EXPLAIN (ANALYZE, BUFFERS)` to assess latency and plans before setting a search SLO.
 
 Exercise the JSON boundary with missing keys, extra keys, numeric strings, oversized lists, malformed UUIDs and fabricated IDs. Include a follow-up referencing a genuine prior hit, an ID copied from another conversation, an empty evidence set and a retried feedback call. Track search latency, zero-result rate, embedding fallback, validation failures and tool retries. Log request IDs and timings without resume bodies or preference content.
+
+## Running the backend
+
+From `backend/`, run `uv sync`, apply the baseline with `uv run python -m alembic -c app/db/alembic.ini upgrade head`, and start the API with `uv run uvicorn app.main:app`. Set `DATABASE_URL` for Postgres and `OPENAI_API_KEY` for Responses and embeddings. `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL` configure verification of RS256 bearer tokens on every route except `/api/health`.
+
+Run `uv run python -m app.worker.ingest` for one refresh, append `--schedule` to refresh immediately and every six hours, or use `--offline` to load the local lexical seed. Use a disposable database for the seed.
+
+`POST /api/chat` requires `message` and a client-generated `turn_id` UUID. Omit `conversation_id` on the first turn. Keep the returned conversation ID for follow-ups and reuse the same turn ID when retrying a request. The API stores ordered messages with redacted user text, typed tool receipts, and verified replies. Use `resume_text` for a resume attachment. A `preference_patch`, `save_resume_profile`, or `feedback` field authorizes the corresponding chat mutation for that turn.
+
+`POST /api/resume/parse` accepts `resume_text` and returns an extracted profile. `GET /api/internships/search` accepts the search fields in the tool contract, with repeated `locations` and `skills` query parameters, a default limit of 10, and an optional `use_saved_preferences=false`. `POST /api/interactions` accepts `internship_id` and `event_type` for a listing already shown to the authenticated student. The API serves the full request and response schemas at `/docs`.

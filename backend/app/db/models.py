@@ -1,5 +1,6 @@
 """PostgreSQL 17 mappings. Monetary values are monthly INR."""
 from datetime import datetime
+from typing import ClassVar
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -9,7 +10,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
-    type_annotation_map = {datetime: sa.DateTime(timezone=True), str: sa.Text}
+    type_annotation_map: ClassVar = {datetime: sa.DateTime(timezone=True), str: sa.Text}
 
 
 def primary_id():
