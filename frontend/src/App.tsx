@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   Bookmark, BriefcaseBusiness, FileText, GraduationCap, LogIn, Paperclip,
   RotateCcw, Send, Sparkles, X,
@@ -11,7 +12,7 @@ import { ListingCard, stipend } from './ListingCard';
 import type { EventType, Exchange, Listing, Profile, SuggestionAction, TurnRequest } from './types';
 import { readResume } from './upload';
 
-const STATIC_DEMO = import.meta.env.VITE_DEMO_ONLY === 'true';
+const STATIC_DEMO = process.env.NEXT_PUBLIC_DEMO_ONLY === 'true';
 const promptOptions = ['At least ₹25,000/month', 'Hybrid AI roles in Bengaluru', 'Backend internships'];
 const actions: Record<SuggestionAction, { label: string; prompt?: string }> = {
   lower_stipend_floor: { label: 'Any stipend', prompt: 'Remove the stipend minimum.' },
@@ -249,7 +250,7 @@ export function App() {
     setSignInPending(true);
     try {
       const { error: signInError } = await auth.auth.signInWithOtp({
-        email: email.trim(), options: { emailRedirectTo: `${location.origin}/` },
+        email: email.trim(), options: { emailRedirectTo: `${location.origin}/classic/` },
       });
       setSignInStatus(signInError ? signInError.message : 'Check your inbox and open the sign-in link in this browser.');
     } catch {
@@ -322,10 +323,10 @@ export function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="/" aria-label="Internship Finder home">
+          <Link className="brand" href="/" aria-label="Internship Finder home">
             <span className="brand-mark"><BriefcaseBusiness size={22} strokeWidth={2.3} /></span>
             <span>Internship<span className="brand-accent">Finder</span></span>
-          </a>
+          </Link>
           <nav className="mode-control" aria-label="Workspace mode">
             <button className={demo ? 'mode-active' : ''} type="button" aria-pressed={demo} disabled={operationPending} onClick={() => switchTo('demo')}><span className="mode-dot" />Guest Demo</button>
             {!STATIC_DEMO && <button className={!demo ? 'mode-active' : ''} type="button" aria-pressed={!demo} disabled={operationPending} onClick={() => void switchTo('live')}><LogIn size={16} />{browserSessions ? 'Live search' : session ? 'Student workspace' : 'Student sign-in'}</button>}

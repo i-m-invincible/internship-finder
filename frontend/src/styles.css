@@ -1,4 +1,6 @@
-:root {
+@scope (.classic-ui) {
+:scope {
+  min-height: 100dvh;
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
   color: #221a35;
   background: #f5f4f9;
@@ -15,7 +17,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+:scope { margin: 0; min-width: 320px; }
 button, textarea, input { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
@@ -170,4 +172,5 @@ dialog .skill-tags { margin: 12px 0; }
   .mode-control { gap: 3px; }
   .mode-control button { padding-inline: 5px; }
   .mode-dot { display: none; }
+}
 }

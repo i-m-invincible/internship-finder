@@ -7,10 +7,11 @@ from pathlib import Path
 
 import sqlalchemy as sa
 from apscheduler.schedulers.background import BackgroundScheduler
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 
 from app.api.body_limit import BodyLimit
 from app.api.routes import router
@@ -45,9 +46,20 @@ app = FastAPI(title="Conversational Internship Finder", lifespan=lifespan)
 app.add_middleware(BodyLimit)
 app.include_router(router)
 
+
+@app.middleware("http")
+async def prevent_api_caching(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 frontend = Path(
     os.getenv(
-        "FRONTEND_DIST", str(Path(__file__).resolve().parents[2] / "frontend/dist")
+        "FRONTEND_DIST", str(Path(__file__).resolve().parents[2] / "frontend/out")
     )
 )
 if (frontend / "index.html").is_file():

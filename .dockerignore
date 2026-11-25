@@ -2,6 +2,7 @@
 .github
 .cache
 .runtime
+.playwright-mcp
 .env
 .env.*
 **/.venv
@@ -13,4 +14,8 @@ frontend/.openai
 frontend/.runtime
 frontend/node_modules
 frontend/dist
+frontend/.next
+frontend/out
+frontend/next-env.d.ts
+frontend/*.tsbuildinfo
 evals/reports

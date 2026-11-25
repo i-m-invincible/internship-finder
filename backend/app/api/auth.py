@@ -47,8 +47,12 @@ def browser_student(request: Request, key: str) -> UUID | None:
 def check_browser_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     host = request.url.netloc
+    allowed = {f"https://{host}", f"http://{host}"}
+    frontend = os.getenv("FRONTEND_ORIGIN", "").rstrip("/")
+    if frontend.startswith("https://"):
+        allowed.add(frontend)
     if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"} or (
-        origin and origin not in {f"https://{host}", f"http://{host}"}
+        origin and origin not in allowed
     ):
         raise HTTPException(403, "Open the internship finder to manage your session")
 
@@ -110,6 +114,8 @@ def authenticated_user(
         subject_id = browser_student(request, key) if key else None
         if subject_id is None:
             raise unauthorized
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            check_browser_origin(request)
         with engine.begin() as conn:
             return user_for_subject(conn, BROWSER_ISSUER, str(subject_id))
     try:

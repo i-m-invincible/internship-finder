@@ -44,9 +44,9 @@ export interface TurnRequest {
   preference_patch?: {
     skills: string[];
     target_roles: string[];
-    min_stipend_inr: null;
+    min_stipend_inr: number | null;
     preferred_locations: null;
-    work_mode: null;
+    work_mode: WorkMode | null;
     resume_summary: null;
   };
 }

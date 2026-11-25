@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from time import perf_counter
 from typing import Any
 from uuid import UUID
 
@@ -25,7 +26,7 @@ from app.contracts import (
     WriteAck,
 )
 from app.normalize import keys
-from app.search import retrieve
+from app.search import retrieve_with_mode
 
 logger = logging.getLogger(__name__)
 REDACTED_RESUME = "[resume withheld]"
@@ -211,10 +212,12 @@ class Dispatcher:
         if receipt.status != "pending":
             return receipt
 
+        started = perf_counter()
         try:
             arguments, result_model, _ = TOOL_CONTRACTS[receipt.name]
             args: Contract | None
             result: Contract | None
+            mode = None
             if receipt.name == "parse_resume_profile":
                 result = parse_resume(
                     ParseResumeProfile(
@@ -224,17 +227,22 @@ class Dispatcher:
                 args = None
             else:
                 args = arguments.model_validate_json(json.dumps(receipt.arguments))
-                result = (
-                    retrieve(self.conn, self.user_id, args)
-                    if isinstance(args, SearchInternships)
-                    else None
-                )
+                result = None
+                if isinstance(args, SearchInternships):
+                    result, mode = retrieve_with_mode(self.conn, self.user_id, args)
 
             with self.conn.begin():
                 if isinstance(args, (SaveUserPreference, RecordFeedback)):
                     result = self.write(receipt, args)
                 output = result_model.model_validate(result).model_dump(mode="json")
-                resolved = receipt.model_copy(update={"status": "ok", "output": output})
+                resolved = receipt.model_copy(
+                    update={
+                        "status": "ok",
+                        "output": output,
+                        "retrieval_mode": mode,
+                        "elapsed_ms": round((perf_counter() - started) * 1000),
+                    }
+                )
                 store.finish_receipt(self.conn, entry_id, resolved)
         except ToolForbidden:
             resolved = self.fail(entry_id, receipt, "forbidden")

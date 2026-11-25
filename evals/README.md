@@ -1,9 +1,9 @@
 # Internship finder evaluation
 
-Run from the repository root with uv. The first run downloads the locked backend development environment, including PostgreSQL and pgvector. Each invocation creates, seeds and removes a private local cluster. It ignores the application's database URL and requires a runner that can start a local process and connect to it. CI uses Ubuntu and Python 3.14.6.
+Run from the repository root with uv. The first run downloads the locked backend development environment, including PostgreSQL and pgvector. Each invocation creates, seeds and removes a private local cluster. It ignores the application's database URL and requires a runner that can start a local process and connect to it. CI uses Ubuntu and Python 3.14.
 
 ```sh
-uv run --project backend --locked --python 3.14.6 python evals/run_evals.py --check
+uv run --project backend --locked --python 3.14 python evals/run_evals.py --offline --check
 ```
 
 Copy `evals/reports/benchmark.md` into a README. The companion `benchmark.json` includes engine versions, the golden-file digest, per-query tool sequences, outcomes, recommendation IDs, verified IDs, ranked lists and timings. Use `--out PATH` for another directory. GitHub Actions runs the offline check on pushes and pull requests and publishes both files as artifacts. A changed quality baseline exits nonzero after writing the reports. Review changed results against the golden labels before editing `baseline.json`.
@@ -34,6 +34,7 @@ The catalogue contains ten role families and four listings per family, with stab
 | Structured output | Percentage of turns with at least one final model draft and all final drafts passing the strict Pydantic response shape, UUID, uniqueness and outcome checks. An invalid first draft followed by a repair still fails. |
 | Expected outcome | Percentage of all turns whose delivered outcome equals the golden label. This also scores clarifications and empty searches. |
 | Grounded recommendations | Total returned ID occurrences present in successful DB-backed search receipts for the same conversation through that turn, divided by all returned ID occurrences. Empty turns add zero to both counts. A run with zero recommendations reports N/A. |
+| Hallucinated recommendations | Share of delivered recommendation IDs absent from the verified search receipts. A draft blocked by the grounding guard contributes no delivered IDs. A run with zero recommendations reports N/A. |
 | Relevant recommendations | Fraction of returned ID occurrences judged relevant for the current turn. A real listing can be irrelevant after a preference changes. |
 | Recall@10 | For each query with a nonempty gold set, distinct relevant hits in its first ten results divided by its total relevant listings. Report the unweighted mean over 34 queries. |
 | MRR@10 | Mean reciprocal rank of the first relevant top-ten hit across the same 34 queries. A miss contributes zero. |
@@ -51,4 +52,4 @@ Offline rule-based model, 40 synthetic listings, bundled PostgreSQL 18.6 and pgv
 | Vector | 34 | 0.8897 | 0.9706 |
 | Hybrid + personalisation | 34 | 1.0000 | 1.0000 |
 
-Across 50 turns, tool selection, structured output and expected outcome each passed 50/50. All 96 recommended IDs were grounded and 70/96 were relevant. The generated Markdown adds latency from your run.
+Across 50 turns, tool selection, structured output and expected outcome each passed 50/50. All 96 recommended IDs were grounded, zero were hallucinated, and 70/96 were relevant. The generated Markdown adds latency from your run.

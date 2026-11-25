@@ -43,6 +43,8 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -51,14 +53,33 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run check
-      - run: npm run build
+      - run: npm run lint && npm run build
+      - name: Check the Vercel API rewrite
+        env:
+          FASTAPI_ORIGIN: https://finder-api.example.org
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { config } from './vercel.mjs';
+          assert.equal(config.outputDirectory, 'out');
+          assert.deepEqual(config.rewrites, [{
+            source: '/api/:path*', destination: 'https://finder-api.example.org/api/:path*',
+          }]);
+          JS
       - name: Smoke-test the Docker deployment
         working-directory: .
         run: |
           docker compose up --build --wait --wait-timeout 90
-          curl --fail --silent --show-error http://127.0.0.1:8000/api/health
-          curl --fail --silent --show-error http://127.0.0.1:8000/ | grep -F '<title>Internship Finder</title>'
+          base=http://127.0.0.1:8000
+          curl -fsS "$base/api/health"
+          curl -fsS "$base/" -o "$RUNNER_TEMP/finder.html"
+          grep -Fq '<title>Internship Finder | Command Deck</title>' "$RUNNER_TEMP/finder.html"
+          curl -fsS "$base/classic/" -o /dev/null
+          docker compose exec -T web python -m app.worker.ingest --offline
+          curl -fsS -X POST -H "Origin: $base" -c "$RUNNER_TEMP/finder.cookies" "$base/api/browser-session"
+          curl -fsS -b "$RUNNER_TEMP/finder.cookies" -H "Origin: $base" -H 'Content-Type: application/json' \
+            -d '{"message":"Find remote Python internships","turn_id":"10000000-0000-4000-a000-000000000001"}' \
+            "$base/api/chat" | jq -e '.outcome == "recommendations" and (.listings | length) == 1'
       - name: Stop the smoke-test stack
         if: always()
         working-directory: .

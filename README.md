@@ -1,32 +1,30 @@
 # Internship Finder
 
-**[Open the live Guest Demo](https://internship-finder-guest-demo.alkalioasis.chatgpt.site/)** to try a conversation, upload a sample resume, or build a shortlist without an account.
+**[Open the live Guest Demo](https://internship-finder-guest-demo.alkalioasis.chatgpt.site/)**
 
-B.Tech students can search for software and AI internships, refine a search in a follow-up, and save verified listings. Guest Demo uses fictional roles. The free student workspace uses a browser session, keyword matching, and the live catalogue.
+<!-- Command Deck screenshot slot. Add an image at docs/images/command-deck.png. -->
+
+B.Tech students can describe a software or AI internship, narrow results in a follow-up, and save a shortlist. The no-login demo uses a fictional catalogue.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    B["Browser · React and TypeScript"]
-    D["Guest Demo · sample catalogue"]
-    F["FastAPI · conversation and tool dispatch"]
-    M["OpenAI Responses · optional mode"]
-    P[("PostgreSQL 17 · pgvector and FTS")]
-    W["Scheduled ingestion · public job feeds"]
+    I["Scheduled ingestion<br/>Public internship feeds"]
+    P[("PostgreSQL 17 + pgvector<br/>FTS and vector search fused with RRF")]
+    A["FastAPI tool loop<br/>gpt-6.2-sol in model-backed mode"]
+    U["Next.js Command Deck<br/>Chat, resume import, and shortlist"]
 
-    B --> D
-    B -->|browser session, chat and listing actions| F
-    F <-->|strict tool schemas and outputs| M
-    F <-->|hybrid RRF, preferences and verified receipts| P
-    W -->|normalized listings and embeddings| P
+    I -->|Normalize and upsert| P
+    P <-->|Search, preferences, and verified receipts| A
+    A <-->|Same-origin API| U
 ```
 
-See the [Phase 1 architecture](docs/ARCHITECTURE.md) for the ranking SQL, tool contracts, and grounding rules.
+The free deployment uses the same validation and conversation store with local tool selection and PostgreSQL full-text search. The backend verifies each recommended listing ID against successful search results before returning its card. See the [architecture and tool contracts](docs/ARCHITECTURE.md).
 
 ## Eval benchmark
 
-The reproducible offline run uses 40 synthetic listings, fixed embeddings, 50 golden chat turns, and a rule-based Responses double. Retrieval metrics cover the 34 queries with at least one relevant listing.
+The published offline benchmark uses 40 synthetic listings, fixed embeddings, and 50 golden turns executed with the reference tool policy. The retrieval scores cover the 34 queries with at least one relevant listing.
 
 | Retrieval | Recall@10 | MRR@10 |
 | --- | ---: | ---: |
@@ -40,55 +38,23 @@ The reproducible offline run uses 40 synthetic listings, fixed embeddings, 50 go
 | Structured output accuracy | 50/50 (100%) |
 | Expected outcome accuracy | 50/50 (100%) |
 | Grounded recommendations | 96/96 (100%) |
+| Hallucinated recommendation IDs | 0/96 (0%) |
 | Relevant recommendations | 70/96 (72.92%) |
 
-These scores measure the offline fixture and reference policy. The [evaluation guide](evals/README.md) defines the metrics and documents a separate hosted-model run. CI publishes the generated Markdown and JSON reports as artifacts.
+These are fixture results. The [evaluation guide](evals/README.md) defines the metrics, and GitHub Actions publishes the per-query results and generated tables.
 
-## Local setup
+## Run locally
 
-With Docker and Compose v2, run the following from the repository root. Guest Demo needs no credentials.
+With Docker Compose v2, run these three commands from the repository root.
 
 ```sh
 docker compose up --build --wait
-docker compose ps
+docker compose exec web python -m app.worker.ingest --offline
 curl --fail http://localhost:8000/api/health
 ```
 
-Open [http://localhost:8000](http://localhost:8000). Compose starts PostgreSQL 17 with pgvector, applies Alembic migrations, and serves React and FastAPI on the same origin. Select **Live search** for the database-backed workspace.
+Open [localhost:8000](http://localhost:8000) for the Command Deck. Compose starts PostgreSQL 17 with pgvector, applies migrations, and serves the Next.js export and FastAPI together. The seed supplies two fictional listings. In Windows PowerShell use `curl.exe` for the health check.
 
-If port 8000 is occupied, set `WEB_PORT` in `.env` and use that port in the browser and health check.
+## Deploy for students
 
-To refresh the local catalogue from public internship feeds, start the ingestion profile. The default local configuration uses keyword search and ingestion without embeddings.
-
-```sh
-docker compose --profile ingest up --build -d
-docker compose logs -f worker
-```
-
-Load the deterministic lexical seed into the local database for a repeatable test.
-
-```sh
-docker compose run --rm web python -m app.worker.ingest --offline
-```
-
-For hot reload, leave the Compose API running and start Vite. Open the URL it prints.
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-```sh
-# From the repository root
-uv run --project backend --locked --python 3.14.6 python evals/run_evals.py --check
-cd backend
-uv sync --locked --python 3.14.6
-uv run --locked ruff check .
-uv run --locked mypy app
-uv run --locked pytest -q
-```
-
-## Deploy the student workspace
-
-The [deployment guide](docs/DEPLOYMENT.md) walks through the free Render Blueprint, Neon or Supabase Postgres, browser sessions, and the first ingestion run.
+Use the Free Render Blueprint with a Free Supabase or Neon PostgreSQL project. The [deployment guide](docs/DEPLOYMENT.md) also covers Railway Free and an optional Vercel Hobby frontend. See [`.env.example`](.env.example) for settings and [the evaluation guide](evals/README.md) for the offline command.
