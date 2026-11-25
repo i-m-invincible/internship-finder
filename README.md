@@ -2,7 +2,7 @@
 
 **[Open the live Guest Demo](https://internship-finder-guest-demo.alkalioasis.chatgpt.site/)**
 
-<!-- Command Deck screenshot slot. Add an image at docs/images/command-deck.png. -->
+![Next.js Command Deck showing sample internship matches, resume import, and the tool trace](docs/images/command-deck.jpg)
 
 B.Tech students can describe a software or AI internship, narrow results in a follow-up, and save a shortlist. The no-login demo uses a fictional catalogue.
 
