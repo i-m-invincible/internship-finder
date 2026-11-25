@@ -1,0 +1,20 @@
+name: Internship finder benchmark
+on: [workflow_call, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.2"
+      - run: uv run --project backend --locked --python 3.14.6 python evals/run_evals.py --check
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: internship-benchmark
+          path: evals/reports/
+          if-no-files-found: warn

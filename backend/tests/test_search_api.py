@@ -39,6 +39,57 @@ def test_health_auth_and_search_validation(api, bearer):
     assert api.get(FIND_URL, headers=bearer()).status_code == 422
 
 
+def test_public_config_exposes_only_supabase_publishable_configuration(
+    api, bearer, monkeypatch
+):
+    bearer()
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co/")
+    monkeypatch.setenv(
+        "SUPABASE_PUBLISHABLE_KEY", "sb_secret_should_not_leave_the_server"
+    )
+    assert api.get("/api/config").json() == {"auth": None}
+
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_fixture")
+    config = api.get("/api/config")
+    assert config.headers["cache-control"] == "no-store"
+    assert config.json() == {
+        "auth": {
+            "url": "https://example.supabase.co",
+            "publishable_key": "sb_publishable_fixture",
+        }
+    }
+
+
+def test_shortlist_is_per_student_and_excludes_dismissals(api, bearer, add_job):
+    job = add_job(1)
+    headers = bearer()
+    assert listing_ids(
+        api.get(FIND_URL, params={"query": "Python"}, headers=headers)
+    ) == [str(job)]
+    action = {"internship_id": str(job), "event_type": "save"}
+    for _ in range(2):
+        assert (
+            api.post("/api/interactions", headers=headers, json=action).status_code
+            == 201
+        )
+    assert listing_ids(api.get("/api/internships/saved", headers=headers)) == [str(job)]
+    assert (
+        listing_ids(
+            api.get("/api/internships/saved", headers=bearer("another student"))
+        )
+        == []
+    )
+    assert (
+        api.post(
+            "/api/interactions",
+            headers=headers,
+            json=action | {"event_type": "dismiss"},
+        ).status_code
+        == 201
+    )
+    assert listing_ids(api.get("/api/internships/saved", headers=headers)) == []
+
+
 def test_rrf_filters_and_personal_boosts_in_pgvector(
     api, bearer, db, add_job, monkeypatch
 ):

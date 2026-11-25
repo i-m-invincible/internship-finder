@@ -5,6 +5,7 @@ from typing import Any, cast
 from openai.types.responses import Response, ResponseInputParam, ToolParam
 from openai.types.responses.response_text_config_param import ResponseTextConfigParam
 
+from app.agent import local
 from app.contracts import (
     MODEL,
     ParseResumeProfile,
@@ -14,6 +15,7 @@ from app.contracts import (
 )
 from app.embeddings import client
 from app.normalize import ALIASES, keys
+from app.runtime import free_launch
 
 
 class DraftUnavailable(Exception):
@@ -21,6 +23,8 @@ class DraftUnavailable(Exception):
 
 
 def request_draft(instructions: str, items: list[dict[str, Any]]) -> Response:
+    if free_launch():
+        return local.draft(items)
     return (
         client()
         .with_options(timeout=18, max_retries=0)
@@ -52,6 +56,8 @@ def completed_text(response: Response) -> str:
 
 
 def parse_resume(args: ParseResumeProfile) -> ResumeProfile:
+    if free_launch():
+        return local.parse_resume(args)
     response = (
         client()
         .with_options(timeout=15, max_retries=1)

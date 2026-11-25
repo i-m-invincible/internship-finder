@@ -1,0 +1,27 @@
+{
+  "scores": {
+    "Tool selection": 100,
+    "Structured output": 100,
+    "Expected outcome": 100,
+    "Grounded recommendations": 100.0,
+    "Relevant recommendations": 72.91666666666667
+  },
+  "recommended": 96,
+  "retrieval": {
+    "FTS": {
+      "n": 34,
+      "recall": 0.5980392156862745,
+      "mrr": 0.8823529411764706
+    },
+    "Vector": {
+      "n": 34,
+      "recall": 0.8897058823529411,
+      "mrr": 0.9705882352941176
+    },
+    "Hybrid + personalisation": {
+      "n": 34,
+      "recall": 1.0,
+      "mrr": 1.0
+    }
+  }
+}

@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: internship-finder
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: FREE_LAUNCH
+        value: "1"
+      - key: MIGRATE_ON_START
+        value: "1"
+      - key: AUTO_INGEST
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: DB_POOL_SIZE
+        value: "6"
+      - key: DB_MAX_OVERFLOW
+        value: "4"
+      - key: DB_POOL_TIMEOUT
+        value: "10"
+      - key: DATABASE_URL
+        sync: false
+      - key: BROWSER_SESSION_SECRET
+        generateValue: true

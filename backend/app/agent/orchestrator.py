@@ -12,7 +12,16 @@ from app.agent.responses import DraftUnavailable
 from app.agent.store import Entry, ToolReceipt
 from app.agent.tools import Dispatcher, profile_from
 from app.api.schemas import ChatReply, ChatRequest, Suggestion
-from app.contracts import Listing, Outcome, ResumeProfile, SearchResult, validate_turn
+from app.contracts import (
+    Listing,
+    Outcome,
+    ResumeProfile,
+    SearchInternships,
+    SearchResult,
+    validate_turn,
+)
+from app.db.models import Internship
+from app.normalize import keys
 from app.search import current_cards
 
 logger = logging.getLogger(__name__)
@@ -139,6 +148,60 @@ def verified_listings(
     return [current[internship_id] for internship_id in ids]
 
 
+def explain_matches(
+    conn: sa.Connection,
+    user_id: UUID,
+    listings: list[Listing],
+    receipts: list[ToolReceipt],
+) -> dict[UUID, list[str]]:
+    if not listings:
+        return {}
+    latest = last_search(receipts)
+    result = search_result(latest) if latest else None
+    effective = SearchInternships.model_validate(latest.arguments) if latest else None
+    latest_ids = (
+        {listing.internship_id for listing in result.listings} if result else set()
+    )
+    with conn.begin():
+        saved_skills = set(store.preferences(conn, user_id).get("skills", []))
+        stored_skills = dict(
+            conn.execute(
+                sa.select(Internship.id, Internship.skills_json).where(
+                    Internship.id.in_([listing.internship_id for listing in listings]),
+                )
+            )
+            .tuples()
+            .all()
+        )
+
+    matches = {}
+    for listing in listings:
+        reasons = []
+        args = effective if listing.internship_id in latest_ids else None
+        wanted = saved_skills | set(keys(args.skills) if args else [])
+        common = sorted(
+            wanted.intersection(stored_skills.get(listing.internship_id, []))
+        )
+        if common:
+            reasons.append(f"Matching skills: {', '.join(common[:3])}")
+        if args:
+            if listing.location and listing.location in keys(args.locations):
+                reasons.append(
+                    f"Matches your {listing.location.title()} location filter"
+                )
+            if args.work_mode and listing.work_mode == args.work_mode:
+                mode = "on-site" if args.work_mode == "onsite" else args.work_mode
+                reasons.append(f"Matches your {mode} work mode filter")
+            if (
+                args.min_stipend_inr is not None
+                and listing.stipend_min_inr is not None
+                and listing.stipend_min_inr >= args.min_stipend_inr
+            ):
+                reasons.append("Meets your monthly stipend minimum")
+        matches[listing.internship_id] = reasons or ["Retrieved for your search"]
+    return matches
+
+
 def has_success(receipts: list[ToolReceipt], name: str) -> bool:
     return any(receipt.name == name and receipt.status == "ok" for receipt in receipts)
 
@@ -164,16 +227,19 @@ def verify_draft(
     } and is_empty_search(receipts):
         return reply(conversation_id, turn_id, "no_matches", suggestion=EMPTY)
     if outcome == "recommendations":
-        return reply(
-            conversation_id,
-            turn_id,
-            outcome,
-            listings=verified_listings(
-                dispatcher.conn,
-                dispatcher.user_id,
-                draft.internship_ids,
-                evidence,
-            ),
+        listings = verified_listings(
+            dispatcher.conn, dispatcher.user_id, draft.internship_ids, evidence
+        )
+        result = reply(conversation_id, turn_id, outcome, listings=listings)
+        return result.model_copy(
+            update={
+                "match_reasons": explain_matches(
+                    dispatcher.conn,
+                    dispatcher.user_id,
+                    listings,
+                    receipts,
+                )
+            }
         )
     if outcome == "clarify_query":
         return reply(conversation_id, turn_id, outcome, suggestion=CLARIFY)
@@ -386,13 +452,24 @@ def chat(engine: sa.Engine, user_id: UUID, request: ChatRequest) -> ChatReply:
         if final_message is not None:
             existing = ChatReply.model_validate_json(final_message.content)
             try:
+                receipts = completed_receipts([*prior, *current])
                 cards = verified_listings(
                     conn,
                     user_id,
                     existing.internship_ids,
-                    search_evidence(completed_receipts([*prior, *current])),
+                    search_evidence(receipts),
                 )
-                return existing.model_copy(update={"listings": cards})
+                return existing.model_copy(
+                    update={
+                        "listings": cards,
+                        "match_reasons": explain_matches(
+                            conn,
+                            user_id,
+                            cards,
+                            receipts,
+                        ),
+                    }
+                )
             except DraftUnavailable:
                 return reply(
                     conversation_id, request.turn_id, "clarify_query", suggestion=RETRY

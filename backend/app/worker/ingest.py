@@ -17,6 +17,7 @@ from app.db.models import Internship as Job
 from app.db.session import advisory_session, database
 from app.embeddings import checked, embed
 from app.normalize import key, keys, stipend
+from app.runtime import free_launch
 from app.worker.sources import (
     GREENHOUSE,
     LEVER,
@@ -168,10 +169,11 @@ def run(offline: bool = False) -> None:
         refresh(engine, "seed", json.loads(SEED.read_text(encoding="utf-8")), None)
         return
     failed = []
+    encoder = None if free_launch() else embed
     with httpx.Client(timeout=20, transport=httpx.HTTPTransport(retries=1)) as http:
         for source in (GREENHOUSE, LEVER):
             try:
-                refresh(engine, source, fetch(source, http), embed)
+                refresh(engine, source, fetch(source, http), encoder)
             except Exception:
                 logger.exception("Source refresh failed for %s", source)
                 failed.append(source)

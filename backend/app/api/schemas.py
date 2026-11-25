@@ -75,3 +75,19 @@ class ChatReply(Contract):
     message: str
     suggestion: Suggestion | None
     profile: ResumeProfile | None
+    match_reasons: dict[UUID, list[str]] = Field(default_factory=dict)
+
+
+class StudentAuthConfig(Contract):
+    url: str
+    publishable_key: str
+
+
+class PublicConfig(Contract):
+    auth: StudentAuthConfig | None
+    browser_sessions: bool = False
+    student_id: UUID | None = None
+
+
+class BrowserSession(Contract):
+    student_id: UUID

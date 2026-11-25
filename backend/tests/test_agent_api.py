@@ -175,6 +175,11 @@ def test_chat_continues_reasoning_and_refines_search(api, db, bearer, add_job, m
     second = post_turn(api, headers, **request)
     assert second.status_code == 200, second.text
     assert second.json()["internship_ids"] == [str(job)]
+    assert second.json()["match_reasons"][str(job)] == [
+        "Matches your Bengaluru location filter",
+        "Matches your remote work mode filter",
+        "Meets your monthly stipend minimum",
+    ]
     assert post_turn(api, headers, **request).json() == second.json()
 
     model.append(answer("recommendations", job))

@@ -12,7 +12,9 @@ def database() -> sa.Engine:
     return sa.create_engine(
         os.environ["DATABASE_URL"],
         pool_pre_ping=True,
-        pool_timeout=5,
+        pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+        max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
+        pool_timeout=float(os.getenv("DB_POOL_TIMEOUT", "5")),
         connect_args={"connect_timeout": 5},
         hide_parameters=True,
     )

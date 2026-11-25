@@ -82,3 +82,9 @@ Run `uv run python -m app.worker.ingest` for one refresh, append `--schedule` to
 `POST /api/resume/parse` accepts `resume_text` and returns an extracted profile. `GET /api/internships/search` accepts the search fields in the tool contract, with repeated `locations` and `skills` query parameters, a default limit of 10, and an optional `use_saved_preferences=false`. `POST /api/interactions` accepts `internship_id` and `event_type` for a listing already shown to the authenticated student. The API serves the full request and response schemas at `/docs`.
 
 Run `uv run ruff check .`, `uv run mypy app`, and `uv run pytest -q` from `backend/`. The tests use a temporary bundled PostgreSQL and pgvector cluster by default. Set `TEST_DATABASE_URL` to run against a PostgreSQL 17 server with pgvector installed and a role allowed to create a disposable test database and enable the extension. Tests mock Responses calls and do not require an OpenAI or identity-provider account.
+
+## Web launch
+
+The React and TypeScript UI and FastAPI share an origin in Docker. `GET /api/config` exposes the Supabase project URL and publishable key when student sign-in is configured. `GET /api/internships/saved` returns the authenticated student's latest 20 active saved listings. Chat cards include reasons derived from verified listing fields, the effective search filters, and saved skill overlap. Guest Demo uses a separate fictional catalogue in the browser. See [deployment](DEPLOYMENT.md) for Render, PostgreSQL, and email-link setup.
+
+With `FREE_LAUNCH=1`, a signed HttpOnly cookie identifies the student and the built-in policy chooses tools and extracts explicit resume facts. The same tool contracts, durable receipts, shortlist ownership checks, and verified card renderer apply. The ranking SQL uses its lexical branch while query embeddings are disabled. See [deployment](DEPLOYMENT.md) for the free Render setup.

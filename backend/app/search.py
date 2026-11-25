@@ -12,14 +12,22 @@ from app.db.models import Internship as Job
 from app.db.models import UserInteraction
 from app.embeddings import checked, embed
 from app.normalize import keys
+from app.runtime import free_launch
 
 RRF = sa.text(
     (Path(__file__).parent / "db/hybrid_search.sql").read_text(encoding="utf8")
 )
 logger = logging.getLogger(__name__)
+CARD_COLUMNS = tuple(
+    getattr(Job, field)
+    for field in Listing.model_fields
+    if field not in {"internship_id", "score"}
+)
 
 
 def query_vector(query: str) -> list[float] | None:
+    if free_launch():
+        return None
     try:
         return embed([query])[0]
     except (OpenAIError, ValueError):
@@ -69,32 +77,48 @@ def retrieve(
     return result
 
 
+def visible_cards(user_id: UUID) -> sa.Select:
+    dismissed = sa.select(UserInteraction.internship_id).where(
+        UserInteraction.user_id == user_id, UserInteraction.event_type == "dismiss"
+    )
+    return sa.select(Job.id.label("internship_id"), *CARD_COLUMNS).where(
+        Job.is_active,
+        Job.id.not_in(dismissed),
+        sa.or_(
+            Job.expires_at.is_(None), Job.expires_at > sa.func.statement_timestamp()
+        ),
+    )
+
+
 def current_cards(
     conn: sa.Connection, user_id: UUID, evidence: dict[UUID, Listing]
 ) -> dict[UUID, Listing]:
     if not evidence:
         return {}
-    dismissed = sa.select(UserInteraction.internship_id).where(
-        UserInteraction.user_id == user_id, UserInteraction.event_type == "dismiss"
-    )
-    columns = [
-        getattr(Job, k)
-        for k in Listing.model_fields
-        if k not in {"internship_id", "score"}
-    ]
-    rows = conn.execute(
-        sa.select(Job.id.label("internship_id"), *columns).where(
-            Job.id.in_(evidence.keys()),
-            Job.is_active,
-            Job.id.not_in(dismissed),
-            sa.or_(
-                Job.expires_at.is_(None), Job.expires_at > sa.func.statement_timestamp()
-            ),
-        )
-    ).mappings()
+    rows = conn.execute(visible_cards(user_id).where(Job.id.in_(evidence))).mappings()
     return {
         row["internship_id"]: Listing.model_validate(
             {**row, "score": evidence[row["internship_id"]].score}
         )
         for row in rows
     }
+
+
+def saved_cards(conn: sa.Connection, user_id: UUID) -> SearchResult:
+    saves = (
+        sa.select(
+            UserInteraction.internship_id,
+            sa.func.max(UserInteraction.created_at).label("saved_at"),
+        )
+        .where(UserInteraction.user_id == user_id, UserInteraction.event_type == "save")
+        .group_by(UserInteraction.internship_id)
+        .subquery()
+    )
+    rows = conn.execute(
+        visible_cards(user_id)
+        .join(saves, Job.id == saves.c.internship_id)
+        .order_by(saves.c.saved_at.desc(), Job.id)
+        .limit(20)
+    ).mappings()
+    listings = [Listing.model_validate({**row, "score": 0.0}) for row in rows]
+    return SearchResult(listings=listings)

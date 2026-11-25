@@ -1,17 +1,57 @@
 import logging
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 
 import sqlalchemy as sa
+from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.body_limit import BodyLimit
 from app.api.routes import router
+from app.runtime import free_launch
+from app.worker import ingest
 
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Conversational Internship Finder")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if not (free_launch() and os.getenv("AUTO_INGEST") == "1"):
+        yield
+        return
+    scheduler = BackgroundScheduler(timezone="UTC")
+    scheduler.add_job(
+        ingest.run,
+        "interval",
+        hours=6,
+        next_run_time=datetime.now(UTC),
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.start()
+    try:
+        yield
+    finally:
+        scheduler.shutdown(wait=False)
+
+
+app = FastAPI(title="Conversational Internship Finder", lifespan=lifespan)
 app.add_middleware(BodyLimit)
 app.include_router(router)
+
+frontend = Path(
+    os.getenv(
+        "FRONTEND_DIST", str(Path(__file__).resolve().parents[2] / "frontend/dist")
+    )
+)
+if (frontend / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
 
 
 @app.exception_handler(RequestValidationError)
