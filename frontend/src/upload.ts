@@ -8,10 +8,8 @@ export async function readResume(file: File): Promise<string> {
   if (/\.txt$/i.test(file.name) || file.type === 'text/plain') {
     text = await file.text();
   } else if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
-    const [pdf, worker] = await Promise.all([
-      import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-    ]);
-    pdf.GlobalWorkerOptions.workerSrc = worker.default;
+    const pdf = await import('pdfjs-dist');
+    pdf.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
     const task = pdf.getDocument({ data: await file.arrayBuffer() });
     try {
       const doc = await task.promise;

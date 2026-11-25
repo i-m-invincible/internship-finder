@@ -192,6 +192,9 @@ def summarize(rows):
     count = sum(len(r["ids"]) for r in rows)
     grounded = sum(r["grounded"] for r in rows)
     scores["Grounded recommendations"] = 100 * grounded / count if count else None
+    scores["Hallucinated recommendations"] = (
+        100 * (count - grounded) / count if count else None
+    )
     scores["Relevant recommendations"] = (
         100 * sum(r["relevant"] for r in rows) / count if count else None
     )
@@ -252,11 +255,19 @@ def markdown(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--offline",
+        dest="live",
+        action="store_false",
+        help="Run the reference policy and fixed embeddings without API calls (default)",
+    )
+    mode.add_argument(
         "--live",
         action="store_true",
         help="Call the configured OpenAI model (billable)",
     )
+    parser.set_defaults(live=False)
     parser.add_argument("--out", type=Path, default=HERE / "reports")
     parser.add_argument(
         "--check",

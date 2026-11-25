@@ -14,6 +14,7 @@ from app.db.session import advisory_session
 
 FailureCode = Literal["invalid_arguments", "forbidden", "unavailable", "timeout"]
 ReceiptStatus = Literal["pending", "ok"] | FailureCode
+RetrievalMode = Literal["hybrid", "lexical"]
 
 
 class ToolReceipt(Contract):
@@ -22,6 +23,8 @@ class ToolReceipt(Contract):
     arguments: dict[str, Any]
     status: ReceiptStatus
     output: dict[str, Any] | None
+    retrieval_mode: RetrievalMode | None = None
+    elapsed_ms: int | None = None
 
 
 @dataclass(frozen=True)

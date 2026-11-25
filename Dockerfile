@@ -1,10 +1,10 @@
 FROM node:24-bookworm-slim AS web
 WORKDIR /src
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-fund
-COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
-COPY frontend/src ./src
-RUN npm run check && npm run build
+COPY frontend/ .
+RUN npm run lint && npm run build
 
 FROM ghcr.io/astral-sh/uv:0.11.2 AS uv
 
@@ -17,7 +17,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-cache
 COPY backend/app ./app
-COPY --from=web /src/dist ./frontend
+COPY --from=web /src/out ./frontend
 RUN useradd --system --create-home --uid 10001 internship
 USER internship
 

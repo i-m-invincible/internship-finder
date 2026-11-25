@@ -4,6 +4,7 @@
     "Structured output": 100,
     "Expected outcome": 100,
     "Grounded recommendations": 100.0,
+    "Hallucinated recommendations": 0.0,
     "Relevant recommendations": 72.91666666666667
   },
   "recommended": 96,

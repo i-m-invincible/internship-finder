@@ -73,7 +73,7 @@ Exercise the JSON boundary with missing keys, extra keys, numeric strings, overs
 
 ## Running the backend
 
-From `backend/`, run `uv sync`, apply the baseline with `uv run python -m alembic -c app/db/alembic.ini upgrade head`, and start the API with `uv run uvicorn app.main:app`. Set `DATABASE_URL` for Postgres and `OPENAI_API_KEY` for Responses and embeddings. `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL` configure verification of RS256 bearer tokens on every route except `/api/health`.
+From `backend/`, run `uv sync`, apply the baseline with `uv run python -m alembic -c app/db/alembic.ini upgrade head`, and start the API with `uv run uvicorn app.main:app`. Set `DATABASE_URL` for Postgres. Browser sessions need `FREE_LAUNCH=1` and `BROWSER_SESSION_SECRET`. Model-backed operation uses `OPENAI_API_KEY` for Responses and embeddings, and `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL` for RS256 bearer tokens on authenticated routes.
 
 Run `uv run python -m app.worker.ingest` for one refresh, append `--schedule` to refresh immediately and every six hours, or use `--offline` to load the local lexical seed. Use a disposable database for the seed.
 
@@ -85,6 +85,6 @@ Run `uv run ruff check .`, `uv run mypy app`, and `uv run pytest -q` from `backe
 
 ## Web launch
 
-The React and TypeScript UI and FastAPI share an origin in Docker. `GET /api/config` exposes the Supabase project URL and publishable key when student sign-in is configured. `GET /api/internships/saved` returns the authenticated student's latest 20 active saved listings. Chat cards include reasons derived from verified listing fields, the effective search filters, and saved skill overlap. Guest Demo uses a separate fictional catalogue in the browser. See [deployment](DEPLOYMENT.md) for Render, PostgreSQL, and email-link setup.
+The Next.js App Router and TypeScript Command Deck builds to a static export in `frontend/out/`. FastAPI serves it on the API origin in Docker. A Vercel deployment serves the same export and rewrites `/api/*` to FastAPI. The API allows one configured HTTPS frontend origin for proxied browser mutations and marks API responses `no-store`. The classic workspace remains available at `/classic/`. `GET /api/config` exposes the Supabase project URL and publishable key when student sign-in is configured. `GET /api/internships/saved` returns the authenticated student's latest 20 active saved listings. Chat cards include reasons derived from verified listing fields, the effective search filters, and saved skill overlap. Guest Demo uses a separate fictional catalogue in the browser. See the [deployment guide](DEPLOYMENT.md).
 
 With `FREE_LAUNCH=1`, a signed HttpOnly cookie identifies the student and the built-in policy chooses tools and extracts explicit resume facts. The same tool contracts, durable receipts, shortlist ownership checks, and verified card renderer apply. The ranking SQL uses its lexical branch while query embeddings are disabled. See [deployment](DEPLOYMENT.md) for the free Render setup.

@@ -7,6 +7,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from openai import OpenAIError
 
+from app.agent.store import RetrievalMode
 from app.contracts import Listing, SearchInternships, SearchResult
 from app.db.models import Internship as Job
 from app.db.models import UserInteraction
@@ -57,6 +58,13 @@ def search(
 def retrieve(
     conn: sa.Connection, user_id: UUID, args: SearchInternships
 ) -> SearchResult:
+    result, _ = retrieve_with_mode(conn, user_id, args)
+    return result
+
+
+def retrieve_with_mode(
+    conn: sa.Connection, user_id: UUID, args: SearchInternships
+) -> tuple[SearchResult, RetrievalMode]:
     started = perf_counter()
     vector = query_vector(args.query)
     try:
@@ -74,7 +82,7 @@ def retrieve(
         perf_counter() - started,
         len(result.listings),
     )
-    return result
+    return result, "hybrid" if vector is not None else "lexical"
 
 
 def visible_cards(user_id: UUID) -> sa.Select:
