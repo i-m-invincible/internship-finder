@@ -1,60 +1,21 @@
-# Internship Finder
+# Internship Finder | Fictional portfolio demo
 
-**[Open the live Guest Demo](https://internship-finder-guest-demo.alkalioasis.chatgpt.site/)**
+This branch runs a read-only FastAPI host for the Next.js Command Deck. Five fictional internships and a sample student let you try a search without an account. Role descriptions are examples. No applications are accepted. No employer feed, database, model key, analytics or background job is needed.
 
-![Next.js Command Deck showing sample internship matches, resume import, and the tool trace](docs/images/command-deck.jpg)
+[Open the Render deployment form](https://render.com/deploy?repo=https://github.com/i-m-invincible/internship-finder/tree/codex/m10-portfolio) · [Render branch selection](https://render.com/docs/deploy-to-render)
 
-B.Tech students can describe a software or AI internship, narrow results in a follow-up, and save a shortlist. The no-login demo uses a fictional catalogue.
+Use the repository owner's authorized Render Hobby workspace. Allow the GitHub integration to read this private repository. Verify the Blueprint branch is `codex/m10-portfolio`, the plan is Free and exactly one web service appears. Stop if asked to pay. No service URL is claimed here.
 
-## Architecture
+## Three-minute walkthrough
 
-```mermaid
-flowchart LR
-    I["Scheduled ingestion<br/>Public internship feeds"]
-    P[("PostgreSQL 17 + pgvector<br/>FTS and vector search fused with RRF")]
-    A["FastAPI tool loop<br/>gpt-6.2-sol in model-backed mode"]
-    U["Next.js Command Deck<br/>Chat, resume import, and shortlist"]
+1. Start with the remote Python search. Read the matching skills and the eligibility caveat. Salary, location and shortlist controls use fictional examples.
+2. Save Python Engineering Intern. Open Shortlist, dismiss the card and return to Workspace. Refine with **Only in Pune**. The latest group contains one role.
+3. Open Operator profile on mobile, then Import resume. Select **Use fictional student profile**, parse it and review the draft. Use **Reset demo** to clear this tab. Avoid entering personal details.
 
-    I -->|Normalize and upsert| P
-    P <-->|Search, preferences, and verified receipts| A
-    A <-->|Same-origin API| U
-```
+The full research application separately evaluates employer clauses, eligibility, skill relationships and hypothetical plans. Those engines are outside this browser example. Its sample search runs in memory and its displayed timings measure local interactions.
 
-The free deployment uses the same validation and conversation store with local tool selection and PostgreSQL full-text search. The backend verifies each recommended listing ID against successful search results before returning its card. See the [architecture and tool contracts](docs/ARCHITECTURE.md).
+## Local preview
 
-## Eval benchmark
+Build with `docker build --build-arg NEXT_PUBLIC_DEMO_ONLY=true -t internship-preview .` then run `docker run --rm -p 127.0.0.1:8000:8000 -e NEXT_PUBLIC_DEMO_ONLY=true internship-preview`. Open http://127.0.0.1:8000/ and verify /api/health returns status ok and catalogue fictional. All write requests are rejected. A mode mismatch stops startup. This branch deliberately excludes student APIs, employer evidence, research reports and GitHub workflows. Use the full development checkout for those workflows.
 
-The published offline benchmark uses 40 synthetic listings, fixed embeddings, and 50 golden turns executed with the reference tool policy. The retrieval scores cover the 34 queries with at least one relevant listing.
-
-| Retrieval | Recall@10 | MRR@10 |
-| --- | ---: | ---: |
-| FTS | 0.5980 | 0.8824 |
-| Vector | 0.8897 | 0.9706 |
-| Hybrid RRF + personalization | 1.0000 | 1.0000 |
-
-| Agent check | Result |
-| --- | ---: |
-| Tool selection accuracy | 50/50 (100%) |
-| Structured output accuracy | 50/50 (100%) |
-| Expected outcome accuracy | 50/50 (100%) |
-| Grounded recommendations | 96/96 (100%) |
-| Hallucinated recommendation IDs | 0/96 (0%) |
-| Relevant recommendations | 70/96 (72.92%) |
-
-These are fixture results. The [evaluation guide](evals/README.md) defines the metrics, and GitHub Actions publishes the per-query results and generated tables.
-
-## Run locally
-
-With Docker Compose v2, run these three commands from the repository root.
-
-```sh
-docker compose up --build --wait
-docker compose exec web python -m app.worker.ingest --offline
-curl --fail http://localhost:8000/api/health
-```
-
-Open [localhost:8000](http://localhost:8000) for the Command Deck. Compose starts PostgreSQL 17 with pgvector, applies migrations, and serves the Next.js export and FastAPI together. The seed supplies two fictional listings. In Windows PowerShell use `curl.exe` for the health check.
-
-## Deploy for students
-
-Use the Free Render Blueprint with a Free Supabase or Neon PostgreSQL project. The [deployment guide](docs/DEPLOYMENT.md) also covers Railway Free and an optional Vercel Hobby frontend. See [`.env.example`](.env.example) for settings and [the evaluation guide](evals/README.md) for the offline command.
+Render Free may sleep after 15 minutes. Allow about a minute for the first page. If the screen stays blank, check the service build, environment flag and health endpoint. Roll back only to another verified fictional build or suspend the service.

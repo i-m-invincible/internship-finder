@@ -4,7 +4,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-fund
 COPY frontend/ .
-RUN npm run lint && npm run build
+ARG NEXT_PUBLIC_DEMO_ONLY=false
+RUN case "$NEXT_PUBLIC_DEMO_ONLY" in true|false) ;; *) exit 1 ;; esac \
+    && npm run lint && npm run build \
+    && printf %s "$NEXT_PUBLIC_DEMO_ONLY" > /src/demo-mode
 
 FROM ghcr.io/astral-sh/uv:0.11.2 AS uv
 
@@ -18,8 +21,9 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-cache
 COPY backend/app ./app
 COPY --from=web /src/out ./frontend
+COPY --from=web /src/demo-mode ./demo-mode
 RUN useradd --system --create-home --uid 10001 internship
 USER internship
 
 EXPOSE 8000
-CMD ["sh", "-ec", "if [ \"${MIGRATE_ON_START:-0}\" = 1 ]; then DATABASE_URL=\"${MIGRATION_DATABASE_URL:-$DATABASE_URL}\" python -m alembic -c app/db/alembic.ini upgrade head; fi; exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --workers \"${WEB_CONCURRENCY:-1}\""]
+CMD ["sh", "app/start.sh"]

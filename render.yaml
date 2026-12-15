@@ -1,27 +1,22 @@
+# Public fictional preview. No account, database, ingestion or signing secrets.
 services:
   - type: web
-    name: internship-finder
+    name: internship-finder-portfolio
     runtime: docker
     plan: free
+    branch: codex/m10-portfolio
+    autoDeployTrigger: "off"
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
     envVars:
-      - key: FREE_LAUNCH
-        value: "1"
+      - key: NEXT_PUBLIC_DEMO_ONLY
+        value: "true"
       - key: MIGRATE_ON_START
-        value: "1"
+        value: "0"
       - key: AUTO_INGEST
-        value: "1"
+        value: "0"
+      - key: LOCAL_QUERY_EMBEDDINGS
+        value: "0"
       - key: WEB_CONCURRENCY
         value: "1"
-      - key: DB_POOL_SIZE
-        value: "6"
-      - key: DB_MAX_OVERFLOW
-        value: "4"
-      - key: DB_POOL_TIMEOUT
-        value: "10"
-      - key: DATABASE_URL
-        sync: false
-      - key: BROWSER_SESSION_SECRET
-        generateValue: true

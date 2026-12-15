@@ -1,10 +1,13 @@
 import { Activity, Binary, CheckCheck, Clock3, Layers3, ListTree, PanelRightClose, SlidersHorizontal } from 'lucide-react';
 
+export type RetrievalMode = 'hybrid'|'lexical'|'lexical_fallback'|'semantic';
 export interface Filters {
+  criteria?: {grad_year?:number|null; branch?:string|null; all_skills?:boolean; india_only?:boolean;
+    exclude_pg?:boolean; open_non_cse?:boolean; include_unknown_stipend?:boolean}|null;
   query?:string; work_mode?:string|null; locations?:string[]; min_stipend_inr?:number|null; skills?:string[]; limit?:number;
 }
 export interface Receipt {
-  name:string; status:string; call_id:string; filters:Filters|null; retrieval_mode:'lexical'|'hybrid'|null;
+  name:string; status:string; call_id:string; filters:Filters|null; retrieval_mode:RetrievalMode|null;
   result_count:number|null; elapsed_ms:number|null;
 }
 export interface Snapshot {complete:boolean; verified_ids:string[]; calls:Receipt[]}

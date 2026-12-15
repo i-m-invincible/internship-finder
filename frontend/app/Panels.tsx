@@ -1,12 +1,16 @@
 'use client';
 
+import {SkillPanel} from './SkillPanel';
+import {EligibilityInspector} from './EligibilityInspector';
+import {DiscoveryMeta} from '../src/DiscoveryMeta';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import {
   Bookmark, Check, CircleSlash, ExternalLink, FileScan, Fingerprint,
-  Landmark, MapPin, Plus, ScanFace, SlidersHorizontal, Target, Upload, X,
+  Landmark, MapPin, Plus, ScanFace, SlidersHorizontal, Upload, X,
 } from 'lucide-react';
+import { sampleResume } from '../src/demo';
 import { readResume } from '../src/upload';
-import type { EventType, Listing, Profile, WorkMode } from '../src/types';
+import type { Academics, EventType, Listing, Profile, WorkMode } from '../src/types';
 import './panels.css';
 
 const money = new Intl.NumberFormat('en-IN');
@@ -14,6 +18,7 @@ const modes: (WorkMode | null)[] = [null, 'remote', 'hybrid', 'onsite'];
 const displayMode = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site' };
 
 interface OperatorProps {
+  academics: Academics; locations:string[];
   skills: string[];
   roles: string[];
   stipend: number;
@@ -21,7 +26,7 @@ interface OperatorProps {
   saved: number;
   dismissed: number;
   busy: boolean;
-  onSave: (skills: string[], roles: string[], stipend: number, mode: WorkMode | null) => Promise<void>;
+  onSave: (skills: string[], roles: string[], stipend: number, mode: WorkMode | null, academics:Academics, locations:string[]) => Promise<void>;
   onParse: (text: string) => Promise<Profile>;
 }
 
@@ -47,6 +52,7 @@ function ResumeDialog({ onClose, onParse, onParsed }: {
   }, []);
 
   async function parse(source: string) {
+    if (source.length > 60000) throw new Error('The resume exceeds 60,000 characters. Paste a shorter version.');
     setPending('Parsing resume…');
     const profile = await onParse(source);
     onParsed(profile);
@@ -55,6 +61,10 @@ function ResumeDialog({ onClose, onParse, onParsed }: {
     onCancel={(event) => { if (pending) event.preventDefault(); else onClose(); }}>
     <div className="op-dialog-title"><h2 id={heading}><FileScan /> Import resume</h2>
       <button type="button" disabled={!!pending} aria-label="Close resume importer" onClick={onClose}><X size={19} /></button></div>
+    {process.env.NEXT_PUBLIC_DEMO_ONLY === 'true' ?
+      <button type="button" className="op-upload" disabled={!!pending} onClick={() => setText(sampleResume)}>
+        <FileScan size={22} /><strong>Use fictional student profile</strong><small>B.Tech 2027 / Python, SQL, FastAPI and PyTorch</small>
+      </button> : <>
     <button type="button" className="op-upload" disabled={!!pending} onClick={() => upload.current?.click()}>
       <Upload size={22} /><strong>Choose a resume file</strong><small>PDF or TXT · Up to 5 MB</small>
     </button>
@@ -66,10 +76,11 @@ function ResumeDialog({ onClose, onParse, onParsed }: {
       try { await parse(await readResume(file)); } catch (err) { setError(message(err)); }
       finally { setPending(''); }
     }} />
-    <label className="op-label" htmlFor={heading + '-text'}>Or paste resume text</label>
-    <textarea id={heading + '-text'} value={text} maxLength={60000} disabled={!!pending}
+    </>}
+    <label className="op-label" htmlFor={heading + '-text'}>{process.env.NEXT_PUBLIC_DEMO_ONLY === 'true' ? 'Use fictional details only' : 'Or paste resume text'}</label>
+    <textarea id={heading + '-text'} value={text} disabled={!!pending}
       onChange={event => setText(event.target.value)} placeholder="Education, projects, skills…" rows={6} />
-    <p className="op-note">Review the extracted skills before saving your profile.</p>
+    <p className="op-note">Check your education and skills before saving your profile.</p>
     {error && <p role="alert" className="op-error">{error}</p>}
     <button className="op-primary" type="button" disabled={!!pending || !text.trim()} onClick={async () => {
       setError(''); try { await parse(text.trim()); } catch (err) { setError(message(err)); }
@@ -79,15 +90,20 @@ function ResumeDialog({ onClose, onParse, onParsed }: {
 }
 
 export function OperatorProfile(props: OperatorProps) {
-  const key = JSON.stringify([props.skills, props.roles, props.stipend, props.mode]);
+  const key = JSON.stringify([props.skills, props.roles, props.stipend, props.mode,props.academics,props.locations]);
   return <ProfileEditor key={key} {...props} />;
 }
 
 function ProfileEditor(props: OperatorProps) {
+  const [draftLinks,showDraft]=useState<Profile['skill_mentions']>();
   const [skills, setSkills] = useState(props.skills);
-  const [roles, setRoles] = useState(props.roles);
+
   const [stipend, setStipend] = useState(props.stipend);
   const [mode, setMode] = useState(props.mode);
+  const [academics,setAcademics]=useState(props.academics);
+  const [cityText,setCityText]=useState(props.locations.join(', '));
+  const [roleText,setRoleText]=useState(props.roles.join(', '));
+  const roles = roleText.split(',').map(v=>v.trim()).filter(Boolean);
   const [newSkill, setNewSkill] = useState('');
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -95,7 +111,7 @@ function ProfileEditor(props: OperatorProps) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const rangeId = useId();
-  const dirty = stipend !== props.stipend || mode !== props.mode ||
+  const dirty = JSON.stringify(academics)!==JSON.stringify(props.academics) || cityText!==props.locations.join(', ') || stipend !== props.stipend || mode !== props.mode ||
     JSON.stringify([skills, roles]) !== JSON.stringify([props.skills, props.roles]);
   const max = Math.max(100000, props.stipend);
   return <aside className="op-panel" aria-label="Operator profile">
@@ -108,9 +124,22 @@ function ProfileEditor(props: OperatorProps) {
       <button className="op-import" disabled={props.busy || saving} onClick={() => setImporting(true)}>
         <FileScan size={17} />Import resume<Upload size={14} />
       </button>
-      <small className="op-note">Upload PDF or paste text</small>
+      <small className="op-note">{process.env.NEXT_PUBLIC_DEMO_ONLY === 'true' ? 'Use the fictional student profile' : 'Upload PDF or paste text'}</small>
     </div>
     <div className="op-section op-section-lines">
+      <details className="academic-form"><summary>Education and preferences</summary>
+        <label>Preferred roles (comma-separated)<input value={roleText} onChange={e=>setRoleText(e.target.value)}/></label>
+        <label>Preferred cities (comma-separated)<input value={cityText} onChange={e=>setCityText(e.target.value)}/></label>
+        {([['degree','Degree','text'],['branch','Engineering branch','text'],['grad_year','Graduation year','number'],
+          ['study_year','Year of study','number'],['cgpa','CGPA out of 10 (optional)','number'],['availability','Available from','date'],
+          ['experience_months','Relevant experience in months','number'],['program_years','Program length in years','number'],['location','Available work city','text'],
+          ['duration_months','Desired duration in months','number']] as const).map(([field,label,type])=><label key={field}>{label}
+          <input data-academic={field} type={type} step={field==='cgpa'?'0.01':undefined} value={academics[field]??''} onChange={e=>setAcademics({...academics,
+            [field]:e.target.value===''?null:type==='number'?Number(e.target.value):e.target.value})}/></label>)}
+        <label>Currently enrolled<select data-academic="enrolled" value={academics.enrolled==null?'':String(academics.enrolled)} onChange={e=>setAcademics({...academics,enrolled:e.target.value===''?null:e.target.value==='true'})}>
+          <option value="">Unspecified</option><option value="true">Yes</option><option value="false">No</option></select></label>
+        <button type="button" onClick={()=>{showDraft(undefined);setSkills([]);setRoleText('');setCityText('');setAcademics({});setMode(null);setStipend(0);setNote('Review and save to clear your profile.');}}>Clear profile fields</button>
+      </details>
       <div className="op-label-row"><h3 className="op-label">Skill matrix</h3>
         <button aria-label="Add skill" type="button" disabled={skills.length >= 64} onClick={() => setAdding(!adding)}><Plus size={15} /></button></div>
       <div className="op-skills">{skills.map(skill =>
@@ -118,6 +147,8 @@ function ProfileEditor(props: OperatorProps) {
           onClick={() => setSkills(skills.filter(item => item !== skill))}>{skill}<X size={10}/></button>)}
         {!skills.length && <span className="op-note">Add a skill to personalise matches.</span>}
       </div>
+      {draftLinks?.length ? <p className="op-note">Unconfirmed mentions - {draftLinks.map(({mention:m})=>m.name??(m.text+' (unresolved)')).join(', ')}. Review the skill chips before saving.</p>:null}
+      <SkillPanel/>
       {adding && <form className="op-add" onSubmit={event => {
         event.preventDefault(); const term = newSkill.trim();
         if (!term) return;
@@ -141,7 +172,7 @@ function ProfileEditor(props: OperatorProps) {
         <button type="button" key={item ?? 'any'} aria-pressed={item === mode} onClick={() => setMode(item)}>{item ? displayMode[item] : 'Any'}</button>)}</div>
       <button type="button" className="op-persist" disabled={!dirty || saving || props.busy} onClick={async () => {
         setError(''); setSaving(true);
-        try { await props.onSave(skills, roles, stipend, mode); setNote('Preferences saved.'); }
+        try { await props.onSave(skills, roles, stipend, mode,academics,cityText.split(',').map(v=>v.trim()).filter(Boolean)); showDraft(undefined);setNote('Preferences saved.'); }
         catch (err) { setError(message(err)); } finally { setSaving(false); }
       }}><SlidersHorizontal size={14} />{saving ? 'Saving…' : 'Save preferences'}</button>
       {note && <p className="op-note" role="status">{note}</p>}
@@ -152,8 +183,8 @@ function ProfileEditor(props: OperatorProps) {
       <div><span><CircleSlash size={13}/>Dismissed</span><strong>{props.dismissed}</strong></div>
     </div>
     {importing && <ResumeDialog onClose={() => setImporting(false)} onParse={props.onParse} onParsed={profile => {
-      setSkills(profile.skills); setRoles(profile.target_roles); setImporting(false);
-      setNote('Resume parsed. Review your skills and save preferences.');
+      showDraft(profile.skill_mentions); setSkills(profile.skills); setRoleText(profile.target_roles.join(', ')); setAcademics({...academics,...profile.academics,...(profile.grad_year ? {grad_year:profile.grad_year}:{})}); setImporting(false);
+      setNote('Review Education and preferences, then save your profile.');
     }} />}
   </aside>;
 }
@@ -178,20 +209,36 @@ export function InternshipCard({ listing, reasons, saved, onEvent, index }: {
     finally { setPending(false); }
   }
   const salary = stipendLabel(listing);
+  const status = listing.eligibility ?? 'insufficient';
+  const labels = {eligible:'Meets checked requirements',potential:'Potentially eligible',
+    ineligible:'Requirement conflict',insufficient:'Eligibility needs confirmation'};
+  const explanations = listing.explanations ?? [];
+  const primary = explanations.find(s => s.startsWith('Conflicts')) ??
+    explanations.find(s => s.startsWith('Needs confirmation')) ?? explanations[0];
+  const evidence = [...new Set(listing.requirements?.map(r => r.excerpt))];
   const reasonsTags = reasons.flatMap(reason => reason.startsWith('Matching skills: ')
     ? reason.slice('Matching skills: '.length).split(', ') : [reason]);
   const url = /^https?:\/\//i.test(listing.apply_url) ? listing.apply_url : null;
   return <article className="op-card" style={{ '--delay': Math.min(index, 6) * 55 + 'ms' } as CSSProperties}>
     <div className="op-card-top"><div className="op-company"><Landmark size={15}/>{listing.company}</div>
-      <span className="op-score" title={url ? "Hybrid reciprocal rank fusion and preference boosts" : undefined}><Target size={12}/> {url ? 'RRF ' + listing.score.toFixed(4) : 'Sample listing'}</span></div>
+      <span className={'op-score ' + status}>{!url ? 'Sample listing' : primary ? labels[status] : 'Saved listing'}</span></div>
     <h3>{listing.title}</h3>
     <div className="op-card-details">
       <span className={'op-pay' + ((listing.stipend_min_inr ?? 0) >= 30000 ? ' op-high' : '')}>{salary}{salary.includes('₹') && <small> /mo</small>}</span>
       <span>{listing.work_mode ? displayMode[listing.work_mode] : 'Mode undisclosed'}</span>
-      {listing.location && <span><MapPin size={13}/>{listing.location}</span>}
+      {(listing.original_location || listing.location) && <span><MapPin size={13}/>{listing.original_location || listing.location}</span>}
     </div>
     {reasonsTags.length > 0 && <div className="op-reasons"><span>Why it matched</span>
       {reasonsTags.map((reason, n) => <small key={n}>{reason}</small>)}</div>}
+    <DiscoveryMeta job={listing}/>
+    {process.env.NEXT_PUBLIC_DEMO_ONLY === 'true' && <p className="op-note">Eligibility unknown. This fictional role has no employer requirements to verify.</p>}
+    {primary && <div className={'op-evidence ' + status}>
+      <p>{primary.replace('grad_year', 'graduation year').replace('study_year', 'year of study')}</p>
+      {evidence[0] && !explanations.some(line => line.includes(evidence[0])) && <blockquote>{evidence[0]}</blockquote>}
+    </div>}
+    {primary&&status==='insufficient'&&<p className="op-note">There is too little verified information to decide. Check the original posting before ruling yourself out.</p>}
+    {!!evidence.length && <EligibilityInspector listing={listing}/>}
+    <SkillPanel listing={listing.internship_id}/>
     <div className="op-card-actions">
       {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => void act('click')}>Apply<ExternalLink size={13}/></a>}
       <button className="op-save" aria-label={'Save ' + listing.title} disabled={pending || saved} onClick={() => void act('save')}>

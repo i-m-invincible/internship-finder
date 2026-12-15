@@ -1,3 +1,4 @@
+import {DiscoveryMeta} from './DiscoveryMeta';
 import { Bookmark, BriefcaseBusiness, MapPin, X } from 'lucide-react';
 import { sampleDetails } from './demo';
 import type { Listing, WorkMode } from './types';
@@ -49,6 +50,7 @@ export function ListingCard({ listing, reasons, demo, saved, pending, onSave, on
           <p>{listing.company}</p>
         </div>
       </div>
+    <DiscoveryMeta job={listing}/>
       <div className="listing-meta">
         {location && <span><MapPin size={14} />{location}</span>}
         {listing.work_mode && <span><BriefcaseBusiness size={14} />{workModes[listing.work_mode]}</span>}

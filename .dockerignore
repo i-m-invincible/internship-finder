@@ -1,3 +1,27 @@
+# Build only the application and lockfiles. Keep private scratch and reports out.
+**
+!Dockerfile
+!frontend/
+frontend/**
+!frontend/app/
+!frontend/app/**
+!frontend/src/
+!frontend/src/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/*.mjs
+!frontend/tsconfig.json
+!backend/
+backend/**
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/app/
+!backend/app/**
+**/.env*
+**/*.pem
+**/*.key
+**/*.log
+**/*.bundle
 .git
 .github
 .cache
