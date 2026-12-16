@@ -38,12 +38,12 @@ function Catalogue() {
     }
     void load();return ()=>controller.abort();
   },[page,query]);
-  return <main className="deck-main py-8"><Link href="/">← Command deck</Link><header className="masthead"><div className="mastcopy">
+  return <main className="deck-main py-8"><Link href="/">← Career workspace</Link><header className="masthead"><div className="mastcopy">
     <h1>Internships in India</h1>{archive&&<p>Historical snapshot from {archive}. Current availability is unknown.</p>}<p>Employer postings with an Indian location or explicit India eligibility.</p></div></header>
     <form className="flex flex-wrap items-end gap-4 mb-6" onSubmit={e=>{e.preventDefault();setPage(0);setQuery(new URLSearchParams({q:term,city,mode}).toString());}}>
       <label>Role or employer<input className="block border p-2" value={term} onChange={e=>setTerm(e.target.value)}/></label>
       <label>City<input className="block border p-2" value={city} onChange={e=>setCity(e.target.value)}/></label>
-      <label>Work mode<select className="block bg-slate-900 border p-2" value={mode} onChange={e=>setMode(e.target.value)}>
+      <label>Work mode<select className="block border p-2" value={mode} onChange={e=>setMode(e.target.value)}>
         <option value="">Any mode</option>{['remote','hybrid','onsite'].map(x=><option key={x}>{x}</option>)}</select></label>
       <button className="run">Filter</button></form>
     {state==='loading'?<p role="status">Loading employer listings…</p>:state==='error'?<p role="alert">The live catalogue is unavailable. Try again shortly.</p>:<>

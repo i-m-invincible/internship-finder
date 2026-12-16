@@ -61,7 +61,7 @@ export function MatchForm({deck}: {deck: Deck}) {
       const position=results.listings.indexOf(job)+1;
       const track=state.pilot&&pilot.round?pilot.tracker(results.retrieval_mode,position):null;
       return <div key={job.internship_id}>
-        <InternshipCard listing={job} index={i} reasons={[]}
+        <InternshipCard structured listing={job} index={i} reasons={[]}
           saved={state.saved.some(item => item.internship_id === job.internship_id)}
           onEvent={async(j,e)=>{await deck.interact(j,e);track?.(e);}}/>
         {track&&<Rating key={pilot.round} track={track}/>}

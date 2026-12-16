@@ -1,6 +1,6 @@
 # Internship Finder | Fictional portfolio demo
 
-This branch runs a read-only FastAPI host for the Next.js Command Deck. Five fictional internships and a sample student let you try a search without an account. Role descriptions are examples. No applications are accepted. No employer feed, database, model key, analytics or background job is needed.
+This branch runs a read-only FastAPI host for the Next.js VectorDeck workspace. Five fictional internships and a sample student let you try a search without an account. Role descriptions are examples. No applications are accepted. No employer feed, database, model key, analytics or background job is needed.
 
 [Open the Render deployment form](https://render.com/deploy?repo=https://github.com/i-m-invincible/internship-finder/tree/codex/m10-portfolio) · [Render branch selection](https://render.com/docs/deploy-to-render)
 
@@ -10,7 +10,7 @@ Use the repository owner's authorized Render Hobby workspace. Allow the GitHub i
 
 1. Start with the remote Python search. Read the matching skills and the eligibility caveat. Salary, location and shortlist controls use fictional examples.
 2. Save Python Engineering Intern. Open Shortlist, dismiss the card and return to Workspace. Refine with **Only in Pune**. The latest group contains one role.
-3. Open Operator profile on mobile, then Import resume. Select **Use fictional student profile**, parse it and review the draft. Use **Reset demo** to clear this tab. Avoid entering personal details.
+3. On mobile, open **Your profile**. Select **Review sample profile**. On the earlier preview these controls are called Operator profile and Import resume. Select **Use fictional student profile**, parse it and review the draft. Use **Reset demo** to clear this tab. Avoid entering personal details.
 
 The full research application separately evaluates employer clauses, eligibility, skill relationships and hypothetical plans. Those engines are outside this browser example. Its sample search runs in memory and its displayed timings measure local interactions.
 

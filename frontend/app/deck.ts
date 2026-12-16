@@ -76,7 +76,7 @@ export class Deck {
      this.set({status:'live',busy:false,engine:'Awaiting search'});
      this.log('session','guest_session','Authenticated operator connected.');
    }catch{
-     this.set({status:'sample',busy:false,engine:'Local sample catalogue'});
+     this.set({status:'sample',academics:STATIC_DEMO?{degree:'B.Tech',branch:'Computer Science',grad_year:2027}:{},busy:false,engine:'Local sample catalogue'});
      this.log('session','sample_session',STATIC_DEMO?'Fictional roles in this tab.':'Browser preview · FastAPI disconnected.');
    }
    await this.send(examplePrompt);
@@ -131,6 +131,7 @@ export class Deck {
      if(reply.outcome==='feedback_recorded')await this.loadOperator();
    }catch(e){this.error(e);}finally{this.set({busy:false,activity:''});}
  }
+ canRetry=()=>!!this.retryable;
  retry=()=>this.retryable&&this.send(this.retryable.message);
  async save(skills:string[],roles:string[],stipend:number,mode:WorkMode|null,academics:Academics,locations:string[]){
    if(this.state.busy)throw Error('Wait for the current request.');
